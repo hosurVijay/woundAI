@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wound Analysis Results</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="gradient-bg text-white shadow-lg">
+        <div class="container mx-auto px-6 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-white rounded-lg flex items-center justify-center">
+                        <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-bold">Wound Analysis Results</h1>
+                        <p class="text-indigo-100 text-sm">Analysis completed successfully</p>
+                    </div>
+                </div>
+                <a href="{{ url_for('index') }}" class="bg-white bg-opacity-20 hover:bg-opacity-30 text-white px-4 py-2 rounded-lg transition-colors">
+                    Analyze Another Image
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-6 py-8">
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white rounded-xl shadow-lg p-6 text-center">
+                <div class="text-4xl font-bold text-red-600 mb-2">{{ results.wound_percentage }}%</div>
+                <div class="text-gray-600 font-medium">Wound Area</div>
+            </div>
+            <div class="bg-white rounded-xl shadow-lg p-6 text-center">
+                <div class="text-4xl font-bold text-green-600 mb-2">{{ results.healthy_percentage }}%</div>
+                <div class="text-gray-600 font-medium">Healthy Area</div>
+            </div>
+            <div class="bg-white rounded-xl shadow-lg p-6 text-center">
+                <div class="text-4xl font-bold text-blue-600 mb-2">{{ (results.prediction_confidence * 100) | round(1) }}%</div>
+                <div class="text-gray-600 font-medium">Confidence</div>
+            </div>
+        </div>
+
+        <!-- Charts and Images -->
+        <div class="grid lg:grid-cols-2 gap-8 mb-8">
+            <!-- Pie Chart -->
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4">Tissue Distribution</h3>
+                <div id="pie-chart" style="width:100%; height:400px;"></div>
+            </div>
+
+            <!-- Bar Chart -->
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4">Area Comparison</h3>
+                <div id="bar-chart" style="width:100%; height:400px;"></div>
+            </div>
+        </div>
+
+        <!-- Images Grid -->
+        <div class="grid md:grid-cols-3 gap-8">
+            <!-- Original Image -->
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">Original Image</h3>
+                <img src="{{ url_for('static', filename='uploads/' + results.uploaded_filename) }}" 
+                     alt="Original wound image" 
+                     class="w-full h-64 object-cover rounded-lg shadow-md">
+            </div>
+
+            <!-- Segmentation Mask -->
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-semibold text-gray-800">Segmentation Mask</h3>
+                    <a href="{{ url_for('static', filename='outputs/' + results.mask_filename) }}" 
+                       download="mask.png" 
+                       class="text-indigo-600 hover:text-indigo-800 text-sm">
+                        Download
+                    </a>
+                </div>
+                <img src="{{ url_for('static', filename='outputs/' + results.mask_filename) }}" 
+                     alt="Segmentation mask" 
+                     class="w-full h-64 object-cover rounded-lg shadow-md">
+            </div>
+
+            <!-- Overlay Result -->
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-semibold text-gray-800">Overlay Result</h3>
+                    <a href="{{ url_for('static', filename='outputs/' + results.overlay_filename) }}" 
+                       download="overlay.png" 
+                       class="text-indigo-600 hover:text-indigo-800 text-sm">
+                        Download
+                    </a>
+                </div>
+                <img src="{{ url_for('static', filename='outputs/' + results.overlay_filename) }}" 
+                     alt="Overlay result" 
+                     class="w-full h-64 object-cover rounded-lg shadow-md">
+            </div>
+        </div>
+
+        <!-- Analysis Details -->
+        <div class="mt-8 bg-white rounded-xl shadow-lg p-6">
+            <h3 class="text-xl font-semibold text-gray-800 mb-4">Analysis Details</h3>
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="space-y-3">
+                    <div class="flex justify-between">
+                        <span class="font-medium text-gray-700">Image Dimensions:</span>
+                        <span class="text-gray-600">{{ results.original_size[1] }} x {{ results.original_size[0] }} px</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="font-medium text-gray-700">Analysis Time:</span>
+                        <span class="text-gray-600">{{ results.timestamp }}</span>
+                    </div>
+                </div>
+                <div class="space-y-3">
+                    <div class="flex justify-between">
+                        <span class="font-medium text-gray-700">Model Confidence:</span>
+                        <span class="text-gray-600">{{ (results.prediction_confidence * 100) | round(1) }}%</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="font-medium text-gray-700">Analysis ID:</span>
+                        <span class="text-gray-600 font-mono text-sm">{{ results.analysis_id }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Pie Chart Data
+        var pieData = [{
+            type: 'pie',
+            values: {{ [results['wound_percentage'], results['healthy_percentage']] | tojson }},
+            labels: ['Wound', 'Healthy'],
+            textinfo: "label+percent",
+            marker: {
+                colors: ['#dc2626', '#16a34a']
+            },
+            hole: 0.4
+        }];
+
+        var pieLayout = {
+            title: {
+                text: 'Wound vs Healthy Tissue',
+                font: { size: 16 }
+            },
+            showlegend: true,
+            margin: { t: 60, b: 40, l: 40, r: 40 }
+        };
+
+        Plotly.newPlot('pie-chart', pieData, pieLayout, {responsive: true});
+
+        // Bar Chart Data
+        var barData = [{
+            x: ['Wound Area', 'Healthy Area'],
+            y: {{ [results['wound_percentage'], results['healthy_percentage']] | tojson }},
+            type: 'bar',
+            marker: {
+                color: ['#dc2626', '#16a34a']
+            }
+        }];
+
+        var barLayout = {
+            title: {
+                text: 'Area Distribution (%)',
+                font: { size: 16 }
+            },
+            yaxis: {
+                title: 'Percentage (%)',
+                range: [0, 100]
+            },
+            margin: { t: 60, b: 60, l: 60, r: 40 }
+        };
+
+        Plotly.newPlot('bar-chart', barData, barLayout, {responsive: true});
+
+        // Add some interactive features
+        document.addEventListener('DOMContentLoaded', function() {
+            // Animate numbers on load
+            const counters = document.querySelectorAll('.text-4xl');
+            counters.forEach(counter => {
+                const target = parseFloat(counter.textContent);
+                let current = 0;
+                const increment = target / 50;
+                
+                const timer = setInterval(() => {
+                    current += increment;
+                    if (current >= target) {
+                        current = target;
+                        clearInterval(timer);
+                    }
+                    counter.textContent = current.toFixed(1) + (counter.textContent.includes('%') ? '%' : '');
+                }, 20);
+            });
+        });
+    </script>
+</body>
+</html>
